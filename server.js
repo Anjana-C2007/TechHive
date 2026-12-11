@@ -1,4 +1,4 @@
- const express = require('express');
+const express = require('express');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +9,7 @@ const server = http.createServer(app);
 const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 
-// ---------- Saved chat history ----------
+// ---------- Saved chat history + announcements ----------
 const DATA_FILE = path.join(__dirname, 'data.json');
 let data = { messages: {} };
 
@@ -20,6 +20,14 @@ try {
   }
 } catch (err) {
   console.error('Could not read data file:', err.message);
+}
+
+// Start with the two old announcements if none are saved yet
+if (!data.announcements) {
+  data.announcements = [
+    { text: 'Mid-sem exams start next Monday', time: new Date().toISOString() },
+    { text: 'Placement drive registration open', time: new Date().toISOString() }
+  ];
 }
 
 function saveData() {
@@ -63,6 +71,34 @@ app.post('/login', (req, res) => {
   } else {
     res.json({ success: false, message: "Invalid registration number or password." });
   }
+});
+
+// ---------- Announcements ----------
+// Set ADMIN_PASSWORD on Render (Environment tab) so the real one is not in the code
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+
+// Anyone can read the announcements
+app.get('/announcements', (req, res) => {
+  res.json(data.announcements);
+});
+
+// Only someone with the admin password can add one
+app.post('/announcements', (req, res) => {
+  const { text, adminPassword } = req.body || {};
+
+  if (adminPassword !== ADMIN_PASSWORD) {
+    return res.status(403).json({ success: false, message: 'Wrong admin password.' });
+  }
+  if (typeof text !== 'string' || !text.trim()) {
+    return res.json({ success: false, message: 'Announcement cannot be empty.' });
+  }
+
+  // Newest first, keep only the latest 20
+  data.announcements.unshift({ text: text.trim().slice(0, 200), time: new Date().toISOString() });
+  if (data.announcements.length > 20) data.announcements.pop();
+
+  saveData();
+  res.json({ success: true });
 });
 
 // ---------- Real-time chat ----------

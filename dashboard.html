@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
   <title>TechHive - Dashboard</title>
@@ -6,34 +6,88 @@
 </head>
 <body>
   <h1>Welcome to TechHive</h1>
+
   <div id="userBar">
-  <span>Logged in as <strong id="userName"></strong></span>
-  <button id="logoutBtn">Logout</button>
-</div>
+    <span>Logged in as <strong id="userName"></strong></span>
+    <button id="logoutBtn">Logout</button>
+  </div>
+
   <h2>Announcements</h2>
-  <ul id="announcements">
-    <li>Mid-sem exams start next Monday</li>
-    <li>Placement drive registration open</li>
-  </ul>
+  <ul id="announcements"></ul>
+
+  <details>
+    <summary>+ Add announcement</summary>
+    <input type="text" id="annText" placeholder="Write the announcement..." maxlength="200">
+    <input type="password" id="annPass" placeholder="Admin password">
+    <button id="annBtn">Post</button>
+  </details>
 
   <h2>Study Channels</h2>
   <ul id="channels">
     <li><a href="channel.html?name=General lounge">General lounge</a></li>
     <li><a href="channel.html?name=DSA">DSA</a></li>
-<li><a href="channel.html?name=OS">OS</a></li>
-<li><a href="channel.html?name=git-github">git-github</a></li> 
-<li><a href="channel.html?name=find your studybuddy">find your studybuddy</a></li>
+    <li><a href="channel.html?name=OS">OS</a></li>
+    <li><a href="channel.html?name=git-github">git-github</a></li>
+    <li><a href="channel.html?name=find your studybuddy">find your studybuddy</a></li>
   </ul>
+
   <script>
-  const regno = localStorage.getItem('regno');
-  if (!regno) {
-    window.location.href = "index.html";
-  }
-  document.getElementById('userName').textContent = regno;
-  document.getElementById('logoutBtn').addEventListener('click', function() {
-    localStorage.removeItem('regno');
-    window.location.href = "index.html";
-  });
-</script>
+    // ---------- Login check ----------
+    const regno = localStorage.getItem('regno');
+    if (!regno) {
+      window.location.href = "index.html";
+    }
+    document.getElementById('userName').textContent = regno;
+
+    document.getElementById('logoutBtn').addEventListener('click', function() {
+      localStorage.removeItem('regno');
+      window.location.href = "index.html";
+    });
+
+    // ---------- Announcements ----------
+    async function loadAnnouncements() {
+      try {
+        const res = await fetch('/announcements');
+        const list = await res.json();
+        const ul = document.getElementById('announcements');
+        ul.innerHTML = '';
+
+        list.forEach(function(a) {
+          const li = document.createElement('li');
+          li.textContent = a.text;
+
+          const time = document.createElement('span');
+          time.className = 'ann-time';
+          time.textContent = new Date(a.time).toLocaleDateString();
+          li.appendChild(time);
+
+          ul.appendChild(li);
+        });
+      } catch (err) {
+        console.error('Could not load announcements:', err);
+      }
+    }
+    loadAnnouncements();
+
+    document.getElementById('annBtn').addEventListener('click', async function() {
+      const text = document.getElementById('annText').value;
+      const adminPassword = document.getElementById('annPass').value;
+
+      const res = await fetch('/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, adminPassword })
+      });
+      const result = await res.json();
+
+      if (result.success) {
+        document.getElementById('annText').value = '';
+        document.getElementById('annPass').value = '';
+        loadAnnouncements();
+      } else {
+        alert(result.message);
+      }
+    });
+  </script>
 </body>
 </html>
